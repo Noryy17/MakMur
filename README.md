@@ -55,3 +55,6 @@ Proyek sedang dalam tahap pengembangan.
 
 Pengembangan aplikasi mengacu pada dokumen
 Software Requirements Specification (SRS) MakMur
+
+<img width="400" height="862" alt="image" src="https://github.com/user-attachments/assets/dbc39aff-ecf7-41c3-806b-3bf4afeb58c6" />
+
