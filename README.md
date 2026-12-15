@@ -58,3 +58,21 @@ Software Requirements Specification (SRS) MakMur
 
 <img width="400" height="862" alt="image" src="https://github.com/user-attachments/assets/dbc39aff-ecf7-41c3-806b-3bf4afeb58c6" />
 
+### 15 Desember 2026
+
+- Welcome Screen berhasil tampil di emulator Pixel 6a.
+- Tombol Daftar berhasil membuka formulir pendaftaran.
+- Formulir menampilkan pesan di bawah kolom saat nama mengandung simbol yang tidak sesuai atau format email salah.
+- Backend Express berhasil terhubung ke MySQL. Endpoint `GET /api/health` menampilkan status `terhubung`.
+
+## Langkah Berikutnya
+
+- Uji register, login, refresh token, dan logout di Postman.
+- Hubungkan formulir Android ke API menggunakan Retrofit.
+
+## Menjalankan Proyek
+Tes Validasi
+<img width="400" height="870" alt="image" src="https://github.com/user-attachments/assets/ad570853-0d3b-463b-beeb-b830bbf81946" />
+test project berjalan
+<img width="1917" height="1026" alt="image" src="https://github.com/user-attachments/assets/dafbc734-4dfb-42d7-be6b-2863914b64ec" />
+
