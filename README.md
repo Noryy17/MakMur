@@ -72,7 +72,33 @@ Software Requirements Specification (SRS) MakMur
 
 ## Menjalankan Proyek
 Tes Validasi
+
+
 <img width="400" height="870" alt="image" src="https://github.com/user-attachments/assets/ad570853-0d3b-463b-beeb-b830bbf81946" />
+
+
+
 test project berjalan
+
+
 <img width="1917" height="1026" alt="image" src="https://github.com/user-attachments/assets/dafbc734-4dfb-42d7-be6b-2863914b64ec" />
+
+
+
+### Batch 5 — Integrasi Autentikasi Android
+
+- Form Masuk dan Daftar terhubung ke backend Express melalui Retrofit.
+- Login berhasil diuji di Pixel 6a. Setelah masuk, aplikasi menampilkan sapaan dan data akun yang diterima dari API.
+- Mode Tamu berhasil dibuka tanpa login.
+- Halaman setelah login masih berupa tampilan sementara untuk menguji integrasi. Pada desain akhir, Home menampilkan katalog tempat makan, sedangkan email dan role akun ditampilkan di tab Profil.
+
+#### Bukti Pengujian
+
+| Login berhasil di emulator | Mode Tamu tanpa login |
+
+
+
+<img width="402" height="786" alt="Screenshot 2026-12-15 132805" src="https://github.com/user-attachments/assets/cd2eff59-40ad-4e46-aa54-065952eea48f" />
+<img width="368" height="792" alt="Screenshot 2026-12-15 132720" src="https://github.com/user-attachments/assets/19d3598e-beac-4700-966b-112f71f1749e" />
+<img width="370" height="787" alt="Screenshot 2026-12-15 132708" src="https://github.com/user-attachments/assets/8ce2a067-ec7c-4718-ad20-50ba6e7b4f84" />
 
