@@ -1,6 +1,7 @@
 package com.makmur.app.ui.screen.auth
 
 import android.util.Patterns
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,29 +36,41 @@ private val polaNama = Regex("""\p{L}[\p{L}\p{M}]*(?:(?: +|['’-])\p{L}[\p{L}\p
 @Composable
 fun AuthFormScreen(
     isRegister: Boolean,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialEmail: String = "",
+    busy: Boolean,
+    fieldErrors: Map<String, String>,
+    serverMessage: String?,
+    onEdited: () -> Unit,
+    onSubmit: (name: String, email: String, password: String) -> Unit
 ) {
     var nama by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
     var sandi by remember { mutableStateOf("") }
     var sudahDiperiksa by remember { mutableStateOf(false) }
-    var formatValid by remember { mutableStateOf(false) }
+    BackHandler(enabled = busy) { /* Tunggu sampai permintaan selesai. */ }
 
     val judul = if (isRegister) "Daftar" else "Masuk"
     val focusManager = LocalFocusManager.current
 
+    val namaBersih = nama.trim()
     val errorNama = when {
         !isRegister -> null
         nama.isBlank() -> "Nama wajib diisi."
-        !polaNama.matches(nama.trim()) -> "Gunakan huruf. Spasi, tanda hubung, dan apostrof boleh di antara bagian nama."
+        Character.codePointCount(namaBersih, 0, namaBersih.length) > 100 -> "Nama maksimal 100 karakter."
+        !polaNama.matches(namaBersih) -> "Gunakan huruf. Spasi, tanda hubung, dan apostrof boleh di antara bagian nama."
         else -> null
     }
     val errorEmail = when {
         email.isBlank() -> "Email wajib diisi."
-        !formatEmailValid(email.trim()) -> "Masukkan email yang valid, misalnya arya12+kampus@example.com."
+        email.trim().length > 254 || !formatEmailValid(email.trim()) -> "Masukkan email yang valid, misalnya arya12+kampus@example.com."
         else -> null
     }
-    val errorSandi = if (sandi.isBlank()) "Kata sandi wajib diisi." else null
+    val errorSandi = when {
+        sandi.isBlank() -> "Kata sandi wajib diisi."
+        sandi.toByteArray(Charsets.UTF_8).size > 72 -> "Kata sandi terlalu panjang."
+        else -> null
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -72,7 +85,7 @@ fun AuthFormScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            TextButton(onClick = onBack) {
+            TextButton(onClick = onBack, enabled = !busy) {
                 Text("Kembali")
             }
 
@@ -83,16 +96,17 @@ fun AuthFormScreen(
             )
 
             if (isRegister) {
-                val pesanNama = if (sudahDiperiksa) errorNama else null
+                val pesanNama = if (sudahDiperiksa) errorNama ?: fieldErrors["name"] else null
 
                 OutlinedTextField(
                     value = nama,
                     onValueChange = {
                         nama = it
-                        formatValid = false
+                        onEdited()
                     },
                     label = { Text("Nama") },
                     singleLine = true,
+                    enabled = !busy,
                     isError = pesanNama != null,
                     supportingText = if (pesanNama != null) {
                         { Text(pesanNama) }
@@ -101,16 +115,17 @@ fun AuthFormScreen(
                 )
             }
 
-            val pesanEmail = if (sudahDiperiksa) errorEmail else null
+            val pesanEmail = if (sudahDiperiksa) errorEmail ?: fieldErrors["email"] else null
             OutlinedTextField(
                 value = email,
                 onValueChange = {
                     email = it
-                    formatValid = false
+                    onEdited()
                 },
                 label = { Text("Email") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
+                enabled = !busy,
                 isError = pesanEmail != null,
                 supportingText = if (pesanEmail != null) {
                     { Text(pesanEmail) }
@@ -118,17 +133,18 @@ fun AuthFormScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            val pesanSandi = if (sudahDiperiksa) errorSandi else null
+            val pesanSandi = if (sudahDiperiksa) errorSandi ?: fieldErrors["password"] else null
             OutlinedTextField(
                 value = sandi,
                 onValueChange = {
                     sandi = it
-                    formatValid = false
+                    onEdited()
                 },
                 label = { Text("Kata sandi") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true,
+                enabled = !busy,
                 isError = pesanSandi != null,
                 supportingText = if (pesanSandi != null) {
                     { Text(pesanSandi) }
@@ -139,19 +155,19 @@ fun AuthFormScreen(
             Button(
                 onClick = {
                     sudahDiperiksa = true
-                    formatValid = errorNama == null && errorEmail == null && errorSandi == null
-                    if (formatValid) focusManager.clearFocus()
+                    if (errorNama == null && errorEmail == null && errorSandi == null) {
+                        focusManager.clearFocus()
+                        onSubmit(namaBersih, email.trim(), sandi)
+                    }
                 },
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(judul)
+                Text(if (busy) "Memproses…" else judul)
             }
 
-            if (formatValid) {
-                Text(
-                    text = "Format input valid. Akun belum diproses.",
-                    color = MaterialTheme.colorScheme.primary
-                )
+            if (serverMessage != null) {
+                Text(serverMessage, color = MaterialTheme.colorScheme.error)
             }
         }
     }
