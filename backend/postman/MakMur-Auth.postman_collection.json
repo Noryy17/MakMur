@@ -1,0 +1,633 @@
+{
+  "info": {
+    "name": "MakMur 01 - Autentikasi lokal",
+    "description": "Jalankan berurutan mulai dari 01 dengan Runner. Setiap putaran membuat satu akun dummy baru. Email muncul di respons 03.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3007/api"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "oldRefresh",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Koneksi database",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"email\", \"arya+\" + Date.now() + \"@example.com\");",
+              "[\"accessToken\",\"refreshToken\",\"oldRefresh\"].forEach(function (key) { pm.collectionVariables.set(key, \"\"); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Database terhubung\", function () { pm.expect(makmurResult.database).to.eql(\"terhubung\"); });"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "02 - Nama mengandung angka",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arya24\",\n  \"email\": \"{{email}}\",\n  \"password\": \"Contoh!Murah42\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Pesan kolom name\", function () { pm.expect(makmurResult.errors.name).to.be.a(\"string\"); });"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "03 - Daftar akun dummy",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arya Putra\",\n  \"email\": \"{{email}}\",\n  \"password\": \"Contoh!Murah42\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Profil benar dan makmurResult sensitif disembunyikan\", function () {",
+              "  pm.expect(makmurResult.user.email).to.eql(pm.collectionVariables.get(\"email\"));",
+              "  pm.expect(makmurResult.user.role).to.eql(\"user\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"password_hash\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"refresh_token_hash\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "04 - Email terdaftar dua kali",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arya Putra\",\n  \"email\": \"{{email}}\",\n  \"password\": \"Contoh!Murah42\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Pesan kolom email\", function () { pm.expect(makmurResult.errors.email).to.be.a(\"string\"); });"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "05 - Email salah format",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arya Putra\",\n  \"email\": \"arya@@example.com\",\n  \"password\": \"Contoh!Murah42\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Pesan kolom email\", function () { pm.expect(makmurResult.errors.email).to.be.a(\"string\"); });"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "06 - Kata sandi hanya spasi",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arya Putra\",\n  \"email\": \"{{email}}\",\n  \"password\": \"   \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Pesan kolom password\", function () { pm.expect(makmurResult.errors.password).to.be.a(\"string\"); });"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "07 - Pendaftaran meminta role admin",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Arya Putra\",\n  \"email\": \"{{email}}\",\n  \"password\": \"Contoh!Murah42\",\n  \"role\": \"admin\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Pesan kolom role\", function () { pm.expect(makmurResult.errors.role).to.be.a(\"string\"); });"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "08 - Sandi salah",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"salah!123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "const makmurResult = pm.response.json();"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "09 - Masuk",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"Contoh!Murah42\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Token sesi lengkap\", function () {",
+              "  pm.expect(makmurResult.accessToken).to.be.a(\"string\");",
+              "  pm.expect(makmurResult.refreshToken).to.be.a(\"string\");",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  pm.collectionVariables.set(\"accessToken\", makmurResult.accessToken);",
+              "  pm.collectionVariables.set(\"refreshToken\", makmurResult.refreshToken);",
+              "}",
+              "pm.test(\"Profil benar dan makmurResult sensitif disembunyikan\", function () {",
+              "  pm.expect(makmurResult.user.email).to.eql(pm.collectionVariables.get(\"email\"));",
+              "  pm.expect(makmurResult.user.role).to.eql(\"user\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"password_hash\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"refresh_token_hash\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "10 - Profil tanpa token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "const makmurResult = pm.response.json();"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "11 - Profil dengan token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Profil benar dan makmurResult sensitif disembunyikan\", function () {",
+              "  pm.expect(makmurResult.user.email).to.eql(pm.collectionVariables.get(\"email\"));",
+              "  pm.expect(makmurResult.user.role).to.eql(\"user\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"password_hash\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"refresh_token_hash\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "12 - Perbarui sesi",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/refresh",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const makmurResult = pm.response.json();",
+              "pm.collectionVariables.set(\"oldRefresh\", pm.collectionVariables.get(\"refreshToken\"));",
+              "pm.test(\"Token sesi lengkap\", function () {",
+              "  pm.expect(makmurResult.accessToken).to.be.a(\"string\");",
+              "  pm.expect(makmurResult.refreshToken).to.be.a(\"string\");",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  pm.collectionVariables.set(\"accessToken\", makmurResult.accessToken);",
+              "  pm.collectionVariables.set(\"refreshToken\", makmurResult.refreshToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "13 - Refresh lama ditolak",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/refresh",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{oldRefresh}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "const makmurResult = pm.response.json();"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "14 - Profil pakai sesi baru",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const makmurResult = pm.response.json();",
+              "pm.test(\"Profil benar dan makmurResult sensitif disembunyikan\", function () {",
+              "  pm.expect(makmurResult.user.email).to.eql(pm.collectionVariables.get(\"email\"));",
+              "  pm.expect(makmurResult.user.role).to.eql(\"user\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"password_hash\");",
+              "  pm.expect(makmurResult.user).to.not.have.property(\"refresh_token_hash\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "15 - Keluar",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/logout",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const makmurResult = pm.response.json();"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "16 - Profil sesudah keluar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "const makmurResult = pm.response.json();"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "17 - Refresh sesudah keluar",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/refresh",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "const makmurResult = pm.response.json();",
+              "[\"accessToken\",\"refreshToken\",\"oldRefresh\"].forEach(function (key) { pm.collectionVariables.set(key, \"\"); });"
+            ]
+          }
+        }
+      ],
+      "response": []
+    }
+  ]
+}
