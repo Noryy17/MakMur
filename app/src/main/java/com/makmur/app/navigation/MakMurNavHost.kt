@@ -1,47 +1,98 @@
 package com.makmur.app.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.makmur.app.ui.screen.auth.AuthFormScreen
+import com.makmur.app.ui.screen.auth.AuthViewModel
 import com.makmur.app.ui.screen.auth.WelcomeScreen
+import com.makmur.app.ui.screen.home.AccountHomeScreen
 import com.makmur.app.ui.screen.home.GuestHomeScreen
 
 @Composable
 fun MakMurNavHost() {
-    val navController = rememberNavController()
+    val nav = rememberNavController()
+    val auth: AuthViewModel = viewModel()
 
-    NavHost(
-        navController = navController,
-        startDestination = "welcome"
-    ) {
+    NavHost(navController = nav, startDestination = "welcome") {
         composable("welcome") {
             WelcomeScreen(
-                onLoginClick = { navController.navigate("login") },
-                onRegisterClick = { navController.navigate("register") },
-                onGuestClick = { navController.navigate("guest_home") }
+                onLoginClick = {
+                    auth.clearErrors()
+                    nav.navigate("login")
+                },
+                onRegisterClick = {
+                    auth.clearErrors()
+                    nav.navigate("register")
+                },
+                onGuestClick = { nav.navigate("guest_home") }
             )
         }
 
         composable("login") {
+            LaunchedEffect(auth.user) {
+                if (auth.user != null) {
+                    nav.navigate("account_home") {
+                        popUpTo("welcome") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+
             AuthFormScreen(
                 isRegister = false,
-                onBack = { navController.popBackStack() }
+                onBack = { nav.popBackStack() },
+                initialEmail = auth.loginEmail,
+                busy = auth.busy,
+                fieldErrors = auth.fieldErrors,
+                serverMessage = auth.message,
+                onEdited = auth::clearErrors,
+                onSubmit = { _, email, password -> auth.login(email, password) }
             )
         }
 
         composable("register") {
+            LaunchedEffect(auth.registeredEmail) {
+                if (auth.registeredEmail != null) {
+                    nav.navigate("login") {
+                        popUpTo("register") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                    auth.clearRegistration()
+                }
+            }
+
             AuthFormScreen(
                 isRegister = true,
-                onBack = { navController.popBackStack() }
+                onBack = { nav.popBackStack() },
+                busy = auth.busy,
+                fieldErrors = auth.fieldErrors,
+                serverMessage = auth.message,
+                onEdited = auth::clearErrors,
+                onSubmit = auth::register
             )
         }
 
         composable("guest_home") {
-            GuestHomeScreen(
-                onBack = { navController.popBackStack() }
-            )
+            GuestHomeScreen(onBack = { nav.popBackStack() })
+        }
+
+        composable("account_home") {
+            val user = auth.user
+            LaunchedEffect(user) {
+                if (user == null) {
+                    nav.navigate("welcome") {
+                        popUpTo("account_home") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            if (user != null) {
+                AccountHomeScreen(user, auth.busy, auth.message, auth::logout)
+            }
         }
     }
 }
