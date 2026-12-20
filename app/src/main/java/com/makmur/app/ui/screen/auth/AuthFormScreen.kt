@@ -41,6 +41,7 @@ fun AuthFormScreen(
     busy: Boolean,
     fieldErrors: Map<String, String>,
     serverMessage: String?,
+    successMessage: String? = null,
     onEdited: () -> Unit,
     onSubmit: (name: String, email: String, password: String) -> Unit
 ) {
@@ -94,6 +95,10 @@ fun AuthFormScreen(
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.primary
             )
+
+            if (successMessage != null) {
+                Text(successMessage, color = MaterialTheme.colorScheme.primary)
+            }
 
             if (isRegister) {
                 val pesanNama = if (sudahDiperiksa) errorNama ?: fieldErrors["name"] else null
