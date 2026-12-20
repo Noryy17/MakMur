@@ -9,6 +9,7 @@
   "scripts": {
     "setup": "node src/setup.js",
     "db:init": "node src/init-db.js",
+    "db:seed:catalog": "node src/seed-catalog.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },
