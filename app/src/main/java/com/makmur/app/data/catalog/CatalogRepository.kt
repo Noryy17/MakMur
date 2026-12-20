@@ -1,8 +1,7 @@
 package com.makmur.app.data.catalog
 
 import com.google.gson.annotations.SerializedName
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
+import com.makmur.app.data.ApiClient
 import retrofit2.http.GET
 import retrofit2.http.Path
 
@@ -35,11 +34,7 @@ internal interface CatalogApi {
 }
 
 internal class CatalogRepository {
-    private val api = Retrofit.Builder()
-        .baseUrl("http://10.0.2.2:3007/api/")
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
-        .create(CatalogApi::class.java)
+    private val api = ApiClient.retrofit.create(CatalogApi::class.java)
 
     suspend fun places(): List<FoodPlace> = api.places().places
     suspend fun place(id: Long): PlaceDetail = api.place(id)
