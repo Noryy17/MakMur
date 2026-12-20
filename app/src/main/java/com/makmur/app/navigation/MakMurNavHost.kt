@@ -53,6 +53,7 @@ fun MakMurNavHost() {
                 busy = auth.busy,
                 fieldErrors = auth.fieldErrors,
                 serverMessage = auth.message,
+                successMessage = auth.successMessage,
                 onEdited = auth::clearErrors,
                 onSubmit = { _, email, password -> auth.login(email, password) }
             )
