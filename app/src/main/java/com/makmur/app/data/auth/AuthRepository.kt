@@ -2,9 +2,8 @@ package com.makmur.app.data.auth
 
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
+import com.makmur.app.data.ApiClient
 import retrofit2.HttpException
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 import java.io.IOException
 
 internal data class AuthError(
@@ -14,11 +13,7 @@ internal data class AuthError(
 
 internal class AuthRepository {
     private val gson = Gson()
-    private val api = Retrofit.Builder()
-        .baseUrl("http://10.0.2.2:3007/api/")
-        .addConverterFactory(GsonConverterFactory.create(gson))
-        .build()
-        .create(AuthApi::class.java)
+    private val api = ApiClient.retrofit.create(AuthApi::class.java)
 
     suspend fun register(name: String, email: String, password: String): String {
         return api.register(RegisterRequest(name, email, password)).user.email
