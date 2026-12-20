@@ -25,12 +25,15 @@ class AuthViewModel : ViewModel() {
         private set
     var registeredEmail by mutableStateOf<String?>(null)
         private set
+    var successMessage by mutableStateOf<String?>(null)
+        private set
     var loginEmail by mutableStateOf("")
         private set
 
     fun register(name: String, email: String, password: String) = request {
         loginEmail = repository.register(name, email, password)
         registeredEmail = loginEmail
+        successMessage = "Akun berhasil dibuat. Silakan masuk."
     }
 
     fun login(email: String, password: String) = request {
@@ -52,6 +55,7 @@ class AuthViewModel : ViewModel() {
 
     fun clearErrors() {
         message = null
+        successMessage = null
         fieldErrors = emptyMap()
     }
 
