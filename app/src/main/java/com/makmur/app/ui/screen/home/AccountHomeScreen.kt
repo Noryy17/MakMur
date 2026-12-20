@@ -8,19 +8,39 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.makmur.app.data.auth.MakMurUser
+import com.makmur.app.ui.screen.catalog.CatalogScreen
 
 @Composable
-fun AccountHomeScreen(user: MakMurUser, busy: Boolean, error: String?, onLogout: () -> Unit) {
+fun AccountHomeScreen(user: MakMurUser, onProfile: () -> Unit, onOpenPlace: (Long) -> Unit) {
+    CatalogScreen(
+        title = "MakMur",
+        subtitle = "Hi " + user.name + ", mau makan apa nih?",
+        actionLabel = "Profil",
+        onAction = onProfile,
+        onOpenPlace = onOpenPlace
+    )
+}
+
+@Composable
+fun AccountProfileScreen(
+    user: MakMurUser,
+    busy: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onLogout: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("MakMur", style = MaterialTheme.typography.headlineLarge)
-        Text("Hi " + user.name + ", mau makan apa nih?")
+        TextButton(onClick = onBack, enabled = !busy) { Text("Kembali") }
+        Text("Profil", style = MaterialTheme.typography.headlineLarge)
+        Text(user.name)
         Text(user.email)
         Text(if (user.role == "admin") "Admin" else "User")
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
