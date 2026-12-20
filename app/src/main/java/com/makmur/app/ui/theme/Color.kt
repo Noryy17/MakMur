@@ -17,6 +17,7 @@ val MakMurTextSecondary = Color(0xFF59675E)
 
 // Untuk Border
 val MakMurBorder = Color(0xFFDCE5DF)
+val MakMurOutline = Color(0xFF758479)
 
 // Untuk Status
 val MakMurError = Color(0xFFBA1A1A)
