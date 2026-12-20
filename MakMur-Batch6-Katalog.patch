@@ -1,0 +1,720 @@
+diff --git a/app/src/main/java/com/makmur/app/data/catalog/CatalogRepository.kt b/app/src/main/java/com/makmur/app/data/catalog/CatalogRepository.kt
+new file mode 100644
+index 0000000..e701edb
+--- /dev/null
++++ b/app/src/main/java/com/makmur/app/data/catalog/CatalogRepository.kt
+@@ -0,0 +1,46 @@
++package com.makmur.app.data.catalog
++
++import com.google.gson.annotations.SerializedName
++import retrofit2.Retrofit
++import retrofit2.converter.gson.GsonConverterFactory
++import retrofit2.http.GET
++import retrofit2.http.Path
++
++data class FoodPlace(
++    @SerializedName("place_id") val id: Long,
++    val name: String,
++    val address: String
++)
++
++data class FoodCategory(val name: String)
++
++data class FoodMenu(
++    @SerializedName("menu_id") val id: Long,
++    val name: String,
++    val price: Long,
++    val available: Boolean?,
++    @SerializedName("verified_at") val verifiedAt: String,
++    val categories: List<FoodCategory>
++)
++
++data class PlaceDetail(val place: FoodPlace, val menus: List<FoodMenu>)
++internal data class PlaceListResponse(val places: List<FoodPlace>)
++
++internal interface CatalogApi {
++    @GET("places")
++    suspend fun places(): PlaceListResponse
++
++    @GET("places/{id}")
++    suspend fun place(@Path("id") id: Long): PlaceDetail
++}
++
++internal class CatalogRepository {
++    private val api = Retrofit.Builder()
++        .baseUrl("http://10.0.2.2:3007/api/")
++        .addConverterFactory(GsonConverterFactory.create())
++        .build()
++        .create(CatalogApi::class.java)
++
++    suspend fun places(): List<FoodPlace> = api.places().places
++    suspend fun place(id: Long): PlaceDetail = api.place(id)
++}
+diff --git a/app/src/main/java/com/makmur/app/navigation/MakMurNavHost.kt b/app/src/main/java/com/makmur/app/navigation/MakMurNavHost.kt
+index 204bcb9..d9f4abd 100644
+--- a/app/src/main/java/com/makmur/app/navigation/MakMurNavHost.kt
++++ b/app/src/main/java/com/makmur/app/navigation/MakMurNavHost.kt
+@@ -3,13 +3,17 @@ package com.makmur.app.navigation
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.lifecycle.viewmodel.compose.viewModel
++import androidx.navigation.NavType
++import androidx.navigation.navArgument
+ import androidx.navigation.compose.NavHost
+ import androidx.navigation.compose.composable
+ import androidx.navigation.compose.rememberNavController
+ import com.makmur.app.ui.screen.auth.AuthFormScreen
+ import com.makmur.app.ui.screen.auth.AuthViewModel
+ import com.makmur.app.ui.screen.auth.WelcomeScreen
++import com.makmur.app.ui.screen.catalog.PlaceDetailScreen
+ import com.makmur.app.ui.screen.home.AccountHomeScreen
++import com.makmur.app.ui.screen.home.AccountProfileScreen
+ import com.makmur.app.ui.screen.home.GuestHomeScreen
+ 
+ @Composable
+@@ -77,13 +81,35 @@ fun MakMurNavHost() {
+         }
+ 
+         composable("guest_home") {
+-            GuestHomeScreen(onBack = { nav.popBackStack() })
++            GuestHomeScreen(
++                onBack = { nav.popBackStack() },
++                onOpenPlace = { nav.navigate("place/" + it) }
++            )
+         }
+ 
+         composable("account_home") {
+             val user = auth.user
+             LaunchedEffect(user) {
+-                if (user == null) {
++                if (user == null && nav.currentDestination?.route == "account_home") {
++                    nav.navigate("welcome") {
++                        popUpTo("account_home") { inclusive = true }
++                        launchSingleTop = true
++                    }
++                }
++            }
++            if (user != null) {
++                AccountHomeScreen(
++                    user = user,
++                    onProfile = { nav.navigate("account_profile") },
++                    onOpenPlace = { nav.navigate("place/" + it) }
++                )
++            }
++        }
++
++        composable("account_profile") {
++            val user = auth.user
++            LaunchedEffect(user) {
++                if (user == null && nav.currentDestination?.route == "account_profile") {
+                     nav.navigate("welcome") {
+                         popUpTo("account_home") { inclusive = true }
+                         launchSingleTop = true
+@@ -91,8 +117,22 @@ fun MakMurNavHost() {
+                 }
+             }
+             if (user != null) {
+-                AccountHomeScreen(user, auth.busy, auth.message, auth::logout)
++                AccountProfileScreen(
++                    user = user,
++                    busy = auth.busy,
++                    error = auth.message,
++                    onBack = { nav.popBackStack() },
++                    onLogout = auth::logout
++                )
+             }
+         }
++
++        composable(
++            route = "place/{placeId}",
++            arguments = listOf(navArgument("placeId") { type = NavType.LongType })
++        ) { entry ->
++            val placeId = requireNotNull(entry.arguments).getLong("placeId")
++            PlaceDetailScreen(placeId, onBack = { nav.popBackStack() })
++        }
+     }
+ }
+diff --git a/app/src/main/java/com/makmur/app/ui/screen/catalog/CatalogScreen.kt b/app/src/main/java/com/makmur/app/ui/screen/catalog/CatalogScreen.kt
+new file mode 100644
+index 0000000..13aac6f
+--- /dev/null
++++ b/app/src/main/java/com/makmur/app/ui/screen/catalog/CatalogScreen.kt
+@@ -0,0 +1,168 @@
++package com.makmur.app.ui.screen.catalog
++
++import android.content.ClipData
++import android.content.ClipboardManager
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.safeDrawingPadding
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.items
++import androidx.compose.material3.Button
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedCard
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.unit.dp
++import androidx.lifecycle.viewmodel.compose.viewModel
++import com.makmur.app.data.catalog.FoodMenu
++import java.text.NumberFormat
++import java.time.LocalDate
++import java.time.format.DateTimeFormatter
++import java.time.format.DateTimeParseException
++import java.util.Locale
++
++private val indonesia = Locale.forLanguageTag("id-ID")
++private val dateFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", indonesia)
++
++@Composable
++fun CatalogScreen(
++    title: String,
++    subtitle: String,
++    actionLabel: String,
++    onAction: () -> Unit,
++    onOpenPlace: (Long) -> Unit,
++    vm: CatalogViewModel = viewModel()
++) {
++    LaunchedEffect(vm) {
++        if (vm.places == CatalogState.Idle) vm.loadPlaces()
++    }
++    CatalogPage {
++        LazyColumn(
++            contentPadding = PaddingValues(24.dp),
++            verticalArrangement = Arrangement.spacedBy(12.dp)
++        ) {
++            item {
++                TextButton(onClick = onAction) { Text(actionLabel) }
++                Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
++                Text(subtitle, style = MaterialTheme.typography.titleMedium)
++            }
++            item { Text("Tempat makan", style = MaterialTheme.typography.titleLarge) }
++            when (val state = vm.places) {
++                CatalogState.Idle, CatalogState.Loading -> item { CircularProgressIndicator() }
++                is CatalogState.Failed -> item { CatalogError(state.message, vm::loadPlaces) }
++                is CatalogState.Ready -> {
++                    if (state.data.isEmpty()) item { Text("Belum ada tempat makan.") }
++                    items(state.data, key = { it.id }) { place ->
++                        OutlinedCard(
++                            onClick = { onOpenPlace(place.id) },
++                            modifier = Modifier.fillMaxWidth()
++                        ) {
++                            Column(
++                                modifier = Modifier.padding(16.dp),
++                                verticalArrangement = Arrangement.spacedBy(6.dp)
++                            ) {
++                                Text(place.name, style = MaterialTheme.typography.titleMedium)
++                                Text(place.address, style = MaterialTheme.typography.bodyMedium)
++                                Text("Lihat menu", color = MaterialTheme.colorScheme.primary)
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
++}
++
++@Composable
++fun PlaceDetailScreen(id: Long, onBack: () -> Unit, vm: CatalogViewModel = viewModel()) {
++    val context = LocalContext.current
++    var copied by remember(id) { mutableStateOf(false) }
++    LaunchedEffect(id) {
++        if (vm.detail == CatalogState.Idle) vm.loadPlace(id)
++    }
++
++    CatalogPage {
++        LazyColumn(
++            contentPadding = PaddingValues(24.dp),
++            verticalArrangement = Arrangement.spacedBy(12.dp)
++        ) {
++            item { TextButton(onClick = onBack) { Text("Kembali") } }
++            when (val state = vm.detail) {
++                CatalogState.Idle, CatalogState.Loading -> item { CircularProgressIndicator() }
++                is CatalogState.Failed -> item { CatalogError(state.message) { vm.loadPlace(id) } }
++                is CatalogState.Ready -> {
++                    item {
++                        Text(state.data.place.name, style = MaterialTheme.typography.headlineMedium)
++                        Text(state.data.place.address)
++                        TextButton(onClick = {
++                            val clipboard = context.getSystemService(ClipboardManager::class.java)
++                            clipboard?.setPrimaryClip(ClipData.newPlainText("Alamat tempat makan", state.data.place.address))
++                            copied = clipboard != null
++                        }) { Text(if (copied) "Alamat disalin" else "Salin alamat") }
++                    }
++                    item {
++                        Text("Menu", style = MaterialTheme.typography.titleLarge)
++                        Text("Harga bisa berubah. Cek harga ke penjual sebelum memesan.")
++                    }
++                    if (state.data.menus.isEmpty()) item { Text("Belum ada menu.") }
++                    items(state.data.menus, key = { it.id }) { menu -> MenuCard(menu) }
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun CatalogPage(content: @Composable () -> Unit) {
++    Surface(
++        modifier = Modifier.fillMaxSize(),
++        color = MaterialTheme.colorScheme.background
++    ) {
++        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) { content() }
++    }
++}
++
++@Composable
++private fun CatalogError(message: String, retry: () -> Unit) {
++    Text(message, color = MaterialTheme.colorScheme.error)
++    Button(onClick = retry) { Text("Coba lagi") }
++}
++
++@Composable
++private fun MenuCard(menu: FoodMenu) {
++    val amount = NumberFormat.getIntegerInstance(indonesia).format(menu.price)
++    val date = try {
++        LocalDate.parse(menu.verifiedAt).format(dateFormat)
++    } catch (_: DateTimeParseException) {
++        menu.verifiedAt
++    }
++
++    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
++        Column(
++            modifier = Modifier.padding(16.dp),
++            verticalArrangement = Arrangement.spacedBy(6.dp)
++        ) {
++            Text(menu.name, style = MaterialTheme.typography.titleMedium)
++            Text("Rp" + amount, color = MaterialTheme.colorScheme.primary)
++            if (menu.categories.isNotEmpty()) {
++                Text(menu.categories.joinToString(" · ") { it.name })
++            }
++            if (menu.available != null) Text(if (menu.available) "Tersedia" else "Tidak tersedia")
++            Text("Harga diverifikasi " + date, style = MaterialTheme.typography.bodySmall)
++        }
++    }
++}
+diff --git a/app/src/main/java/com/makmur/app/ui/screen/catalog/CatalogViewModel.kt b/app/src/main/java/com/makmur/app/ui/screen/catalog/CatalogViewModel.kt
+new file mode 100644
+index 0000000..cd9be5f
+--- /dev/null
++++ b/app/src/main/java/com/makmur/app/ui/screen/catalog/CatalogViewModel.kt
+@@ -0,0 +1,63 @@
++package com.makmur.app.ui.screen.catalog
++
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import com.makmur.app.data.catalog.CatalogRepository
++import com.makmur.app.data.catalog.FoodPlace
++import com.makmur.app.data.catalog.PlaceDetail
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.launch
++import retrofit2.HttpException
++import java.io.IOException
++
++sealed interface CatalogState<out T> {
++    data object Idle : CatalogState<Nothing>
++    data object Loading : CatalogState<Nothing>
++    data class Ready<T>(val data: T) : CatalogState<T>
++    data class Failed(val message: String) : CatalogState<Nothing>
++}
++
++class CatalogViewModel : ViewModel() {
++    private val repository = CatalogRepository()
++
++    var places by mutableStateOf<CatalogState<List<FoodPlace>>>(CatalogState.Idle)
++        private set
++
++    var detail by mutableStateOf<CatalogState<PlaceDetail>>(CatalogState.Idle)
++        private set
++
++    fun loadPlaces() {
++        if (places == CatalogState.Loading) return
++        places = CatalogState.Loading
++        viewModelScope.launch {
++            places = fetch { repository.places() }
++        }
++    }
++
++    fun loadPlace(id: Long) {
++        if (detail == CatalogState.Loading) return
++        detail = CatalogState.Loading
++        viewModelScope.launch {
++            detail = fetch { repository.place(id) }
++        }
++    }
++
++    private suspend fun <T> fetch(request: suspend () -> T): CatalogState<T> =
++        try {
++            CatalogState.Ready(request())
++        } catch (error: CancellationException) {
++            throw error
++        } catch (error: HttpException) {
++            CatalogState.Failed(
++                if (error.code() == 404) "Tempat makan tidak ditemukan."
++                else "Katalog gagal dimuat. Coba lagi."
++            )
++        } catch (_: IOException) {
++            CatalogState.Failed("Tidak bisa terhubung ke server MakMur.")
++        } catch (_: Exception) {
++            CatalogState.Failed("Data katalog gagal dibaca.")
++        }
++}
+diff --git a/app/src/main/java/com/makmur/app/ui/screen/home/AccountHomeScreen.kt b/app/src/main/java/com/makmur/app/ui/screen/home/AccountHomeScreen.kt
+index 41c4a74..8eaaba1 100644
+--- a/app/src/main/java/com/makmur/app/ui/screen/home/AccountHomeScreen.kt
++++ b/app/src/main/java/com/makmur/app/ui/screen/home/AccountHomeScreen.kt
+@@ -8,19 +8,39 @@ import androidx.compose.foundation.layout.safeDrawingPadding
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.unit.dp
+ import com.makmur.app.data.auth.MakMurUser
++import com.makmur.app.ui.screen.catalog.CatalogScreen
+ 
+ @Composable
+-fun AccountHomeScreen(user: MakMurUser, busy: Boolean, error: String?, onLogout: () -> Unit) {
++fun AccountHomeScreen(user: MakMurUser, onProfile: () -> Unit, onOpenPlace: (Long) -> Unit) {
++    CatalogScreen(
++        title = "MakMur",
++        subtitle = "Hi " + user.name + ", mau makan apa nih?",
++        actionLabel = "Profil",
++        onAction = onProfile,
++        onOpenPlace = onOpenPlace
++    )
++}
++
++@Composable
++fun AccountProfileScreen(
++    user: MakMurUser,
++    busy: Boolean,
++    error: String?,
++    onBack: () -> Unit,
++    onLogout: () -> Unit
++) {
+     Column(
+         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+         verticalArrangement = Arrangement.spacedBy(12.dp)
+     ) {
+-        Text("MakMur", style = MaterialTheme.typography.headlineLarge)
+-        Text("Hi " + user.name + ", mau makan apa nih?")
++        TextButton(onClick = onBack, enabled = !busy) { Text("Kembali") }
++        Text("Profil", style = MaterialTheme.typography.headlineLarge)
++        Text(user.name)
+         Text(user.email)
+         Text(if (user.role == "admin") "Admin" else "User")
+         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+diff --git a/app/src/main/java/com/makmur/app/ui/screen/home/GuestHomeScreen.kt b/app/src/main/java/com/makmur/app/ui/screen/home/GuestHomeScreen.kt
+index 385be45..664993e 100644
+--- a/app/src/main/java/com/makmur/app/ui/screen/home/GuestHomeScreen.kt
++++ b/app/src/main/java/com/makmur/app/ui/screen/home/GuestHomeScreen.kt
+@@ -1,38 +1,15 @@
+ package com.makmur.app.ui.screen.home
+ 
+-import androidx.compose.foundation.layout.*
+-import androidx.compose.material3.*
+ import androidx.compose.runtime.Composable
+-import androidx.compose.ui.Modifier
+-import androidx.compose.ui.unit.dp
++import com.makmur.app.ui.screen.catalog.CatalogScreen
+ 
+ @Composable
+-fun GuestHomeScreen(onBack: () -> Unit) {
+-    Surface(
+-        modifier = Modifier.fillMaxSize(),
+-        color = MaterialTheme.colorScheme.background
+-    ) {
+-        Column(
+-            modifier = Modifier
+-                .fillMaxSize()
+-                .safeDrawingPadding()
+-                .padding(24.dp),
+-            verticalArrangement = Arrangement.spacedBy(12.dp)
+-        ) {
+-            Text(
+-                text = "Mode Tamu",
+-                style = MaterialTheme.typography.headlineLarge,
+-                color = MaterialTheme.colorScheme.primary
+-            )
+-
+-            Text(
+-                text = "Selamat datang di aplikasi MakMur",
+-                style = MaterialTheme.typography.titleMedium
+-            )
+-
+-            TextButton(onClick = onBack) {
+-                Text("Kembali ke halaman awal")
+-            }
+-        }
+-    }
+-}
+\ No newline at end of file
++fun GuestHomeScreen(onBack: () -> Unit, onOpenPlace: (Long) -> Unit) {
++    CatalogScreen(
++        title = "Mode Tamu",
++        subtitle = "Selamat datang di aplikasi MakMur",
++        actionLabel = "Kembali ke halaman awal",
++        onAction = onBack,
++        onOpenPlace = onOpenPlace
++    )
++}
+diff --git a/backend/package.json b/backend/package.json
+index de86634..3ebe22d 100644
+--- a/backend/package.json
++++ b/backend/package.json
+@@ -9,6 +9,7 @@
+   "scripts": {
+     "setup": "node src/setup.js",
+     "db:init": "node src/init-db.js",
++    "db:seed:catalog": "node src/seed-catalog.js",
+     "start": "node src/server.js",
+     "dev": "node --watch src/server.js"
+   },
+diff --git a/backend/sql/002_catalog.sql b/backend/sql/002_catalog.sql
+new file mode 100644
+index 0000000..2b62a98
+--- /dev/null
++++ b/backend/sql/002_catalog.sql
+@@ -0,0 +1,34 @@
++CREATE TABLE IF NOT EXISTS place (
++  place_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
++  name VARCHAR(100) NOT NULL,
++  address VARCHAR(200) NOT NULL
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS category (
++  category_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
++  name VARCHAR(50) NOT NULL,
++  type ENUM('rasa', 'penyajian') NOT NULL,
++  UNIQUE KEY uq_category_type_name (type, name)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS menu (
++  menu_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
++  place_id INT UNSIGNED NOT NULL,
++  name VARCHAR(100) NOT NULL,
++  price INT UNSIGNED NOT NULL,
++  photo_url VARCHAR(500) NULL,
++  available BOOLEAN NULL,
++  verified_at DATE NOT NULL,
++  CONSTRAINT fk_menu_place FOREIGN KEY (place_id) REFERENCES place (place_id)
++    ON DELETE RESTRICT
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS menu_category (
++  menu_id INT UNSIGNED NOT NULL,
++  category_id INT UNSIGNED NOT NULL,
++  PRIMARY KEY (menu_id, category_id),
++  CONSTRAINT fk_menu_category_menu FOREIGN KEY (menu_id) REFERENCES menu (menu_id)
++    ON DELETE CASCADE,
++  CONSTRAINT fk_menu_category_category FOREIGN KEY (category_id) REFERENCES category (category_id)
++    ON DELETE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+diff --git a/backend/src/catalog.js b/backend/src/catalog.js
+new file mode 100644
+index 0000000..fe3f50d
+--- /dev/null
++++ b/backend/src/catalog.js
+@@ -0,0 +1,48 @@
++const express = require('express')
++const db = require('./db')
++
++const catalog = express.Router()
++
++catalog.get('/', async (req, res) => {
++  const [places] = await db.query(
++    'SELECT place_id, name, address FROM place ORDER BY name, place_id'
++  )
++  res.json({ places })
++})
++
++catalog.get('/:id', async (req, res) => {
++  const id = Number(req.params.id)
++  if (!/^[1-9]\d*$/.test(req.params.id) || id > 4294967295) {
++    return res.status(400).json({ message: 'ID tempat makan tidak valid.' })
++  }
++  const [places] = await db.execute(
++    'SELECT place_id, name, address FROM place WHERE place_id = ?', [id]
++  )
++  if (places.length === 0) return res.status(404).json({ message: 'Tempat makan tidak ditemukan.' })
++
++  const [rows] = await db.execute(
++    "SELECT m.menu_id, m.name, m.price, m.photo_url, m.available, DATE_FORMAT(m.verified_at, '%Y-%m-%d') AS verified_at, c.category_id, c.name AS category_name, c.type AS category_type " +
++      'FROM menu m LEFT JOIN menu_category mc ON mc.menu_id = m.menu_id ' +
++      'LEFT JOIN category c ON c.category_id = mc.category_id ' +
++      'WHERE m.place_id = ? ORDER BY m.name, m.menu_id, c.type, c.name',
++    [id]
++  )
++  const menus = new Map()
++  for (const row of rows) {
++    if (!menus.has(row.menu_id)) {
++      menus.set(row.menu_id, {
++        menu_id: row.menu_id, name: row.name, price: row.price, photo_url: row.photo_url,
++        available: row.available === null ? null : Boolean(row.available),
++        verified_at: row.verified_at, categories: []
++      })
++    }
++    if (row.category_id !== null) {
++      menus.get(row.menu_id).categories.push({
++        category_id: row.category_id, name: row.category_name, type: row.category_type
++      })
++    }
++  }
++  res.json({ place: places[0], menus: Array.from(menus.values()) })
++})
++
++module.exports = catalog
+diff --git a/backend/src/init-db.js b/backend/src/init-db.js
+index 90704f0..976874a 100644
+--- a/backend/src/init-db.js
++++ b/backend/src/init-db.js
+@@ -4,14 +4,15 @@ const { database } = require('./config')
+ 
+ async function init() {
+   const { database: name, ...options } = database
+-  const connection = await mysql.createConnection(options)
++  const connection = await mysql.createConnection({ ...options, multipleStatements: true })
+   try {
+     const db = mysql.escapeId(name)
+     await connection.query('CREATE DATABASE IF NOT EXISTS ' + db + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')
+     await connection.query('USE ' + db)
+     await connection.query(fs.readFileSync('sql/001_user.sql', 'utf8'))
+     await connection.query('SELECT user_id, name, email, password_hash, role, refresh_token_hash, refresh_expires_at FROM `user` LIMIT 0')
+-    console.log('Database ' + name + ' dan tabel user siap.')
++    await connection.query(fs.readFileSync('sql/002_catalog.sql', 'utf8'))
++    console.log('Database ' + name + ' serta tabel user dan katalog siap.')
+   } finally {
+     await connection.end()
+   }
+diff --git a/backend/src/seed-catalog.js b/backend/src/seed-catalog.js
+new file mode 100644
+index 0000000..9975e4c
+--- /dev/null
++++ b/backend/src/seed-catalog.js
+@@ -0,0 +1,86 @@
++const db = require('./db')
++
++// Data rekaan untuk demo lokal. Jangan dipakai sebagai rekomendasi warung sungguhan.
++const samplePlaces = [
++  {
++    name: 'Demo Warung Nasi Pojok',
++    address: 'Contoh alamat — Area kampus UMY',
++    menus: [
++      { name: 'Nasi Ayam Goreng', price: 15000, categories: ['Asin & Gurih', 'Goreng'] },
++      { name: 'Nasi Telur Balado', price: 12000, categories: ['Pedas'] }
++    ]
++  },
++  {
++    name: 'Demo Kedai Kuah Kampus',
++    address: 'Contoh alamat — Area Kasihan, Bantul',
++    menus: [
++      { name: 'Soto Ayam', price: 14000, categories: ['Asin & Gurih', 'Kuah'] },
++      { name: 'Bakso Kuah', price: 25000, categories: ['Asin & Gurih', 'Kuah'] },
++      { name: 'Es Teh Manis', price: 4000, categories: ['Manis'] }
++    ]
++  }
++]
++const categories = [
++  ['rasa', 'Pedas'], ['rasa', 'Manis'], ['rasa', 'Asin & Gurih'],
++  ['penyajian', 'Goreng'], ['penyajian', 'Kuah']
++]
++
++async function seed() {
++  const connection = await db.getConnection()
++  try {
++    await connection.beginTransaction()
++    for (const [type, name] of categories) {
++      await connection.execute(
++        'INSERT INTO category (type, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = name',
++        [type, name]
++      )
++    }
++    const categoryIds = new Map()
++    const [catalogCategories] = await connection.query('SELECT category_id, type, name FROM category')
++    for (const [type, name] of categories) {
++      categoryIds.set(name, catalogCategories.find(row => row.name === name && row.type === type).category_id)
++    }
++    for (const sample of samplePlaces) {
++      const [matches] = await connection.execute(
++        'SELECT place_id FROM place WHERE name = ? AND address = ? ORDER BY place_id LIMIT 1 FOR UPDATE',
++        [sample.name, sample.address]
++      )
++      let placeId = matches[0]?.place_id
++      if (!placeId) {
++        const [inserted] = await connection.execute(
++          'INSERT INTO place (name, address) VALUES (?, ?)', [sample.name, sample.address]
++        )
++        placeId = inserted.insertId
++      }
++      for (const menu of sample.menus) {
++        const [matches] = await connection.execute(
++          'SELECT menu_id FROM menu WHERE place_id = ? AND name = ? LIMIT 1',
++          [placeId, menu.name]
++        )
++        if (matches.length) continue
++        const [inserted] = await connection.execute(
++          'INSERT INTO menu (place_id, name, price, verified_at) VALUES (?, ?, ?, ?)',
++          [placeId, menu.name, menu.price, '2026-12-15']
++        )
++        for (const category of menu.categories) {
++          await connection.execute(
++            'INSERT INTO menu_category (menu_id, category_id) VALUES (?, ?)',
++            [inserted.insertId, categoryIds.get(category)]
++          )
++        }
++      }
++    }
++    await connection.commit()
++    console.log('Katalog demo siap. Data yang sudah ada dipertahankan.')
++  } catch (error) {
++    await connection.rollback()
++    throw error
++  } finally {
++    connection.release()
++  }
++}
++
++seed().catch(error => {
++  console.error('Seed katalog gagal:', error.code || error.message)
++  process.exitCode = 1
++}).finally(() => db.end())
+diff --git a/backend/src/server.js b/backend/src/server.js
+index cbf6324..6fa5556 100644
+--- a/backend/src/server.js
++++ b/backend/src/server.js
+@@ -2,6 +2,7 @@ const express = require('express')
+ const { port } = require('./config')
+ const db = require('./db')
+ const auth = require('./auth')
++const catalog = require('./catalog')
+ 
+ const app = express()
+ app.disable('x-powered-by')
+@@ -13,6 +14,7 @@ app.get('/api/health', async (req, res) => {
+ })
+ 
+ app.use('/api/auth', auth)
++app.use('/api/places', catalog)
+ app.use((req, res) => res.status(404).json({ message: 'Endpoint tidak ditemukan.' }))
+ app.use((error, req, res, next) => {
+   if (error.status === 400 || error.status === 413) {
