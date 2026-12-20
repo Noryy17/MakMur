@@ -3,13 +3,17 @@ package com.makmur.app.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.makmur.app.ui.screen.auth.AuthFormScreen
 import com.makmur.app.ui.screen.auth.AuthViewModel
 import com.makmur.app.ui.screen.auth.WelcomeScreen
+import com.makmur.app.ui.screen.catalog.PlaceDetailScreen
 import com.makmur.app.ui.screen.home.AccountHomeScreen
+import com.makmur.app.ui.screen.home.AccountProfileScreen
 import com.makmur.app.ui.screen.home.GuestHomeScreen
 
 @Composable
@@ -77,13 +81,16 @@ fun MakMurNavHost() {
         }
 
         composable("guest_home") {
-            GuestHomeScreen(onBack = { nav.popBackStack() })
+            GuestHomeScreen(
+                onBack = { nav.popBackStack() },
+                onOpenPlace = { nav.navigate("place/" + it) }
+            )
         }
 
         composable("account_home") {
             val user = auth.user
             LaunchedEffect(user) {
-                if (user == null) {
+                if (user == null && nav.currentDestination?.route == "account_home") {
                     nav.navigate("welcome") {
                         popUpTo("account_home") { inclusive = true }
                         launchSingleTop = true
@@ -91,8 +98,41 @@ fun MakMurNavHost() {
                 }
             }
             if (user != null) {
-                AccountHomeScreen(user, auth.busy, auth.message, auth::logout)
+                AccountHomeScreen(
+                    user = user,
+                    onProfile = { nav.navigate("account_profile") },
+                    onOpenPlace = { nav.navigate("place/" + it) }
+                )
             }
+        }
+
+        composable("account_profile") {
+            val user = auth.user
+            LaunchedEffect(user) {
+                if (user == null && nav.currentDestination?.route == "account_profile") {
+                    nav.navigate("welcome") {
+                        popUpTo("account_home") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            if (user != null) {
+                AccountProfileScreen(
+                    user = user,
+                    busy = auth.busy,
+                    error = auth.message,
+                    onBack = { nav.popBackStack() },
+                    onLogout = auth::logout
+                )
+            }
+        }
+
+        composable(
+            route = "place/{placeId}",
+            arguments = listOf(navArgument("placeId") { type = NavType.LongType })
+        ) { entry ->
+            val placeId = requireNotNull(entry.arguments).getLong("placeId")
+            PlaceDetailScreen(placeId, onBack = { nav.popBackStack() })
         }
     }
 }
