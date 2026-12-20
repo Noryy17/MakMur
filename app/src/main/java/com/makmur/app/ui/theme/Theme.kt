@@ -13,6 +13,13 @@ private val MakMurColorScheme = lightColorScheme(
 
     secondary = MakMurGreenDark,
     onSecondary = MakMurWhite,
+    secondaryContainer = MakMurGreenLight,
+    onSecondaryContainer = MakMurGreenDark,
+
+    tertiary = MakMurGreenDark,
+    onTertiary = MakMurWhite,
+    tertiaryContainer = MakMurGreenLight,
+    onTertiaryContainer = MakMurGreenDark,
 
     background = MakMurBackground,
     onBackground = MakMurTextPrimary,
@@ -20,8 +27,16 @@ private val MakMurColorScheme = lightColorScheme(
     surface = MakMurWhite,
     onSurface = MakMurTextPrimary,
 
+    surfaceVariant = MakMurBackground,
     onSurfaceVariant = MakMurTextSecondary,
-    outline = MakMurBorder,
+    surfaceContainerLowest = MakMurWhite,
+    surfaceContainerLow = MakMurWhite,
+    surfaceContainer = MakMurWhite,
+    surfaceContainerHigh = MakMurWhite,
+    surfaceContainerHighest = MakMurBackground,
+
+    outline = MakMurOutline,
+    outlineVariant = MakMurBorder,
 
     error = MakMurError,
     onError = MakMurWhite
