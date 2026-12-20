@@ -114,12 +114,15 @@ fun PlaceDetailScreen(id: Long, onBack: () -> Unit, vm: CatalogViewModel = viewM
                             copied = clipboard != null
                         }) { Text(if (copied) "Alamat disalin" else "Salin alamat") }
                     }
-                    item {
-                        Text("Menu", style = MaterialTheme.typography.titleLarge)
-                        Text("Harga bisa berubah. Cek harga ke penjual sebelum memesan.")
-                    }
+                    item { Text("Menu", style = MaterialTheme.typography.titleLarge) }
                     if (state.data.menus.isEmpty()) item { Text("Belum ada menu.") }
                     items(state.data.menus, key = { it.id }) { menu -> MenuCard(menu) }
+                    item {
+                        Text(
+                            "Harga dapat berubah sewaktu-waktu. Sebelum membeli, pastikan kembali harga kepada penjual.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
         }
