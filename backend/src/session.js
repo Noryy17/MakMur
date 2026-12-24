@@ -53,4 +53,12 @@ async function requireUser(req, res, next) {
   next()
 }
 
-module.exports = { hash, createSession, verifyToken, requireUser, rejectSession }
+// Dipasang setelah requireUser. Role dibaca dari database, bukan dari kiriman aplikasi.
+function requireAdmin(req, res, next) {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Fitur ini khusus Admin.' })
+  }
+  next()
+}
+
+module.exports = { hash, createSession, verifyToken, requireUser, requireAdmin, rejectSession }

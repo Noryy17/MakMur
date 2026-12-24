@@ -10,6 +10,8 @@
     "setup": "node src/setup.js",
     "db:init": "node src/init-db.js",
     "db:seed:catalog": "node src/seed-catalog.js",
+    "admin:grant": "node src/make-admin.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },
