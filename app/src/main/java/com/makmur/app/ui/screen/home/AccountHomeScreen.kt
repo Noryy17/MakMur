@@ -16,12 +16,18 @@ import com.makmur.app.data.auth.MakMurUser
 import com.makmur.app.ui.screen.catalog.CatalogScreen
 
 @Composable
-fun AccountHomeScreen(user: MakMurUser, onProfile: () -> Unit, onOpenPlace: (Long) -> Unit) {
+fun AccountHomeScreen(
+    user: MakMurUser,
+    onProfile: () -> Unit,
+    onSearch: () -> Unit,
+    onOpenPlace: (Long) -> Unit
+) {
     CatalogScreen(
         title = "MakMur",
         subtitle = "Hi " + user.name + ", mau makan apa nih?",
         actionLabel = "Profil",
         onAction = onProfile,
+        onSearch = onSearch,
         onOpenPlace = onOpenPlace
     )
 }

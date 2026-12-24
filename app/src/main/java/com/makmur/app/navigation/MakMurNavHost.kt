@@ -11,6 +11,7 @@ import androidx.navigation.compose.rememberNavController
 import com.makmur.app.ui.screen.auth.AuthFormScreen
 import com.makmur.app.ui.screen.auth.AuthViewModel
 import com.makmur.app.ui.screen.auth.WelcomeScreen
+import com.makmur.app.ui.screen.catalog.CatalogSearchScreen
 import com.makmur.app.ui.screen.catalog.PlaceDetailScreen
 import com.makmur.app.ui.screen.home.AccountHomeScreen
 import com.makmur.app.ui.screen.home.AccountProfileScreen
@@ -84,6 +85,7 @@ fun MakMurNavHost() {
         composable("guest_home") {
             GuestHomeScreen(
                 onBack = { nav.popBackStack() },
+                onSearch = { nav.navigate("catalog_search") },
                 onOpenPlace = { nav.navigate("place/" + it) }
             )
         }
@@ -102,6 +104,7 @@ fun MakMurNavHost() {
                 AccountHomeScreen(
                     user = user,
                     onProfile = { nav.navigate("account_profile") },
+                    onSearch = { nav.navigate("catalog_search") },
                     onOpenPlace = { nav.navigate("place/" + it) }
                 )
             }
@@ -126,6 +129,13 @@ fun MakMurNavHost() {
                     onLogout = auth::logout
                 )
             }
+        }
+
+        composable("catalog_search") {
+            CatalogSearchScreen(
+                onBack = { nav.popBackStack() },
+                onOpenPlace = { nav.navigate("place/" + it) }
+            )
         }
 
         composable(

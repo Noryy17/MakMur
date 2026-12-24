@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ fun CatalogScreen(
     subtitle: String,
     actionLabel: String,
     onAction: () -> Unit,
+    onSearch: () -> Unit,
     onOpenPlace: (Long) -> Unit,
     vm: CatalogViewModel = viewModel()
 ) {
@@ -59,6 +61,12 @@ fun CatalogScreen(
                 TextButton(onClick = onAction) { Text(actionLabel) }
                 Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
                 Text(subtitle, style = MaterialTheme.typography.titleMedium)
+            }
+            item {
+                // Pintu masuk ke halaman pencarian dan filter (SRS 4.1, kolom pencarian cepat).
+                OutlinedButton(onClick = onSearch, modifier = Modifier.fillMaxWidth()) {
+                    Text("Cari warung, menu, atau filter harga")
+                }
             }
             item { Text("Tempat makan", style = MaterialTheme.typography.titleLarge) }
             when (val state = vm.places) {

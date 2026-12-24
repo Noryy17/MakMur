@@ -1,5 +1,6 @@
 const express = require('express')
 const db = require('./db')
+const searchCatalog = require('./catalog-search')
 
 const catalog = express.Router()
 
@@ -9,6 +10,9 @@ catalog.get('/', async (req, res) => {
   )
   res.json({ places })
 })
+
+// /search harus didaftarkan sebelum /:id supaya tidak dianggap ID.
+catalog.get('/search', searchCatalog)
 
 catalog.get('/:id', async (req, res) => {
   const id = Number(req.params.id)
