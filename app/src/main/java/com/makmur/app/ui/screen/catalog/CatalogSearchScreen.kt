@@ -27,14 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.makmur.app.data.catalog.CatalogFilterOption
-import java.text.NumberFormat
-import java.util.Locale
+import com.makmur.app.ui.format.formatRupiah
 
-private val rupiahLocale = Locale.forLanguageTag("id-ID")
 private val priceLimits = listOf(15000, 25000, 35000)
-
-private fun formatRupiah(price: Long): String =
-    "Rp" + NumberFormat.getIntegerInstance(rupiahLocale).format(price)
 
 @Composable
 fun CatalogSearchScreen(

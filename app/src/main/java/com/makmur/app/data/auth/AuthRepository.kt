@@ -1,56 +1,32 @@
 package com.makmur.app.data.auth
 
-import com.google.gson.Gson
-import com.google.gson.JsonParseException
 import com.makmur.app.data.ApiClient
+import com.makmur.app.data.session.Session
+import com.makmur.app.data.session.SessionStore
 import retrofit2.HttpException
-import java.io.IOException
-
-internal data class AuthError(
-    val message: String? = null,
-    val errors: Map<String, String>? = null
-)
 
 internal class AuthRepository {
-    private val gson = Gson()
-    private val api = ApiClient.retrofit.create(AuthApi::class.java)
+    private val publicApi = ApiClient.retrofit.create(AuthApi::class.java)
+    private val accountApi = ApiClient.authorized.create(AuthApi::class.java)
 
-    suspend fun register(name: String, email: String, password: String): String {
-        return api.register(RegisterRequest(name, email, password)).user.email
+    suspend fun register(name: String, email: String, password: String): String =
+        publicApi.register(RegisterRequest(name, email, password)).user.email
+
+    suspend fun login(email: String, password: String) {
+        val result = publicApi.login(LoginRequest(email, password))
+        SessionStore.save(Session(result.user, result.accessToken, result.refreshToken))
     }
 
-    suspend fun login(email: String, password: String): LoginResponse {
-        return api.login(LoginRequest(email, password))
-    }
+    // Mengambil nama dan role terbaru dari server untuk sesi yang tersimpan.
+    suspend fun refreshProfile() = SessionStore.updateUser(accountApi.me().user)
 
-    suspend fun logout(session: LoginResponse, onRefreshed: (LoginResponse) -> Unit) {
+    suspend fun logout() {
         try {
-            api.logout("Bearer " + session.accessToken)
+            accountApi.logout()
         } catch (error: HttpException) {
+            // 401 berarti sesi di server memang sudah tidak berlaku.
             if (error.code() != 401) throw error
-            val newTokens = try {
-                api.refresh(RefreshRequest(session.refreshToken))
-            } catch (refreshError: HttpException) {
-                if (refreshError.code() == 401) return
-                throw refreshError
-            }
-            onRefreshed(session.copy(accessToken = newTokens.accessToken, refreshToken = newTokens.refreshToken))
-            api.logout("Bearer " + newTokens.accessToken)
         }
-    }
-
-    fun describe(error: Exception): AuthError = when (error) {
-        is HttpException -> try {
-            val json = error.response()?.errorBody()?.use { it.string() }
-            val parsed = json?.let { gson.fromJson(it, AuthError::class.java) }
-            parsed ?: AuthError("Permintaan gagal (HTTP " + error.code() + ").")
-        } catch (_: JsonParseException) {
-            AuthError("Gagal membaca jawaban server.")
-        } catch (_: IOException) {
-            AuthError("Gagal membaca jawaban server.")
-        }
-        is JsonParseException -> AuthError("Gagal membaca jawaban server.")
-        is IOException -> AuthError("Tidak bisa menghubungi server MakMur. Pastikan backend menyala.")
-        else -> AuthError("Terjadi kesalahan. Coba lagi.")
+        SessionStore.clear()
     }
 }

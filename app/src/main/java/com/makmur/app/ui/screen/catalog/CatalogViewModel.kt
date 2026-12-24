@@ -9,6 +9,7 @@ import com.makmur.app.data.catalog.CatalogRepository
 import com.makmur.app.data.catalog.FoodPlace
 import com.makmur.app.data.catalog.PlaceDetail
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
@@ -22,6 +23,8 @@ sealed interface CatalogState<out T> {
 
 class CatalogViewModel : ViewModel() {
     private val repository = CatalogRepository()
+    private var placesJob: Job? = null
+    private var detailJob: Job? = null
 
     var places by mutableStateOf<CatalogState<List<FoodPlace>>>(CatalogState.Idle)
         private set
@@ -29,18 +32,19 @@ class CatalogViewModel : ViewModel() {
     var detail by mutableStateOf<CatalogState<PlaceDetail>>(CatalogState.Idle)
         private set
 
+    // Data lama tetap tampil selama data baru diambil, supaya layar tidak berkedip.
     fun loadPlaces() {
-        if (places == CatalogState.Loading) return
-        places = CatalogState.Loading
-        viewModelScope.launch {
+        if (places !is CatalogState.Ready) places = CatalogState.Loading
+        placesJob?.cancel()
+        placesJob = viewModelScope.launch {
             places = fetch { repository.places() }
         }
     }
 
     fun loadPlace(id: Long) {
-        if (detail == CatalogState.Loading) return
-        detail = CatalogState.Loading
-        viewModelScope.launch {
+        if (detail !is CatalogState.Ready) detail = CatalogState.Loading
+        detailJob?.cancel()
+        detailJob = viewModelScope.launch {
             detail = fetch { repository.place(id) }
         }
     }

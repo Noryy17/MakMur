@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,18 +27,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.makmur.app.data.catalog.FoodMenu
-import java.text.NumberFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.util.Locale
-
-private val indonesia = Locale.forLanguageTag("id-ID")
-private val dateFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", indonesia)
+import com.makmur.app.ui.format.formatDate
+import com.makmur.app.ui.format.formatRupiah
 
 @Composable
 fun CatalogScreen(
@@ -47,11 +44,11 @@ fun CatalogScreen(
     onAction: () -> Unit,
     onSearch: () -> Unit,
     onOpenPlace: (Long) -> Unit,
+    onAdmin: (() -> Unit)? = null,
     vm: CatalogViewModel = viewModel()
 ) {
-    LaunchedEffect(vm) {
-        if (vm.places == CatalogState.Idle) vm.loadPlaces()
-    }
+    // Dimuat ulang setiap layar dibuka, jadi perubahan dari Admin langsung terlihat.
+    LaunchedEffect(vm) { vm.loadPlaces() }
     CatalogPage {
         LazyColumn(
             contentPadding = PaddingValues(24.dp),
@@ -67,6 +64,9 @@ fun CatalogScreen(
                 OutlinedButton(onClick = onSearch, modifier = Modifier.fillMaxWidth()) {
                     Text("Cari warung, menu, atau filter harga")
                 }
+            }
+            if (onAdmin != null) item {
+                Button(onClick = onAdmin, modifier = Modifier.fillMaxWidth()) { Text("Menu Admin") }
             }
             item { Text("Tempat makan", style = MaterialTheme.typography.titleLarge) }
             when (val state = vm.places) {
@@ -99,9 +99,7 @@ fun CatalogScreen(
 fun PlaceDetailScreen(id: Long, onBack: () -> Unit, vm: CatalogViewModel = viewModel()) {
     val context = LocalContext.current
     var copied by remember(id) { mutableStateOf(false) }
-    LaunchedEffect(id) {
-        if (vm.detail == CatalogState.Idle) vm.loadPlace(id)
-    }
+    LaunchedEffect(id) { vm.loadPlace(id) }
 
     CatalogPage {
         LazyColumn(
@@ -155,25 +153,27 @@ private fun CatalogError(message: String, retry: () -> Unit) {
 
 @Composable
 private fun MenuCard(menu: FoodMenu) {
-    val amount = NumberFormat.getIntegerInstance(indonesia).format(menu.price)
-    val date = try {
-        LocalDate.parse(menu.verifiedAt).format(dateFormat)
-    } catch (_: DateTimeParseException) {
-        menu.verifiedAt
-    }
-
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        // Foto bersifat opsional (REQ-MENU-003). Kartu tetap utuh kalau foto kosong.
+        if (!menu.photoUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = menu.photoUrl,
+                contentDescription = "Foto " + menu.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(160.dp)
+            )
+        }
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(menu.name, style = MaterialTheme.typography.titleMedium)
-            Text("Rp" + amount, color = MaterialTheme.colorScheme.primary)
+            Text(formatRupiah(menu.price), color = MaterialTheme.colorScheme.primary)
             if (menu.categories.isNotEmpty()) {
                 Text(menu.categories.joinToString(" · ") { it.name })
             }
             if (menu.available != null) Text(if (menu.available) "Tersedia" else "Tidak tersedia")
-            Text("Harga diverifikasi " + date, style = MaterialTheme.typography.bodySmall)
+            Text("Harga diverifikasi " + formatDate(menu.verifiedAt), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

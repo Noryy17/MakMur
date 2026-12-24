@@ -20,7 +20,8 @@ fun AccountHomeScreen(
     user: MakMurUser,
     onProfile: () -> Unit,
     onSearch: () -> Unit,
-    onOpenPlace: (Long) -> Unit
+    onOpenPlace: (Long) -> Unit,
+    onAdmin: () -> Unit
 ) {
     CatalogScreen(
         title = "MakMur",
@@ -28,7 +29,9 @@ fun AccountHomeScreen(
         actionLabel = "Profil",
         onAction = onProfile,
         onSearch = onSearch,
-        onOpenPlace = onOpenPlace
+        onOpenPlace = onOpenPlace,
+        // Tombol ini hanya mempermudah tampilan. Pembatasan yang sebenarnya ada di server.
+        onAdmin = if (user.isAdmin) onAdmin else null
     )
 }
 
@@ -48,7 +51,7 @@ fun AccountProfileScreen(
         Text("Profil", style = MaterialTheme.typography.headlineLarge)
         Text(user.name)
         Text(user.email)
-        Text(if (user.role == "admin") "Admin" else "User")
+        Text(if (user.isAdmin) "Admin" else "User")
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
         Button(onClick = onLogout, enabled = !busy) {
             Text(if (busy) "Sedang keluar…" else "Keluar")

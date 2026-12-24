@@ -11,12 +11,17 @@ data class FoodPlace(
     val address: String
 )
 
-data class FoodCategory(val name: String)
+data class FoodCategory(
+    @SerializedName("category_id") val id: Long,
+    val name: String,
+    val type: String
+)
 
 data class FoodMenu(
     @SerializedName("menu_id") val id: Long,
     val name: String,
     val price: Long,
+    @SerializedName("photo_url") val photoUrl: String?,
     val available: Boolean?,
     @SerializedName("verified_at") val verifiedAt: String,
     val categories: List<FoodCategory>

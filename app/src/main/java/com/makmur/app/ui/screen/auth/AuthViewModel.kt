@@ -6,16 +6,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.makmur.app.data.auth.AuthRepository
-import com.makmur.app.data.auth.LoginResponse
-import com.makmur.app.data.auth.MakMurUser
+import com.makmur.app.data.session.Session
+import com.makmur.app.data.session.SessionStore
+import com.makmur.app.data.toApiError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class AuthViewModel : ViewModel() {
     private val repository = AuthRepository()
-    private var session by mutableStateOf<LoginResponse?>(null)
 
-    val user: MakMurUser? get() = session?.user
+    // null berarti belum masuk atau sesi sudah berakhir.
+    val session: StateFlow<Session?> = SessionStore.session
 
     var busy by mutableStateOf(false)
         private set
@@ -30,6 +32,24 @@ class AuthViewModel : ViewModel() {
     var loginEmail by mutableStateOf("")
         private set
 
+    init {
+        if (session.value != null) checkSavedSession()
+    }
+
+    // Saat aplikasi dibuka lagi, sesi tersimpan dicek ke server.
+    // Kalau server sedang mati, profil terakhir tetap dipakai.
+    private fun checkSavedSession() {
+        viewModelScope.launch {
+            try {
+                repository.refreshProfile()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Sesi yang ditolak server sudah dihapus oleh TokenRefresher.
+            }
+        }
+    }
+
     fun register(name: String, email: String, password: String) = request {
         loginEmail = repository.register(name, email, password)
         registeredEmail = loginEmail
@@ -37,17 +57,11 @@ class AuthViewModel : ViewModel() {
     }
 
     fun login(email: String, password: String) = request {
-        session = repository.login(email, password)
+        repository.login(email, password)
         loginEmail = ""
     }
 
-    fun logout() {
-        val currentSession = session ?: return
-        request {
-            repository.logout(currentSession) { refreshedSession -> session = refreshedSession }
-            session = null
-        }
-    }
+    fun logout() = request { repository.logout() }
 
     fun clearRegistration() {
         registeredEmail = null
@@ -69,7 +83,7 @@ class AuthViewModel : ViewModel() {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                val problem = repository.describe(error)
+                val problem = error.toApiError()
                 message = problem.message
                 fieldErrors = problem.errors.orEmpty()
             } finally {
